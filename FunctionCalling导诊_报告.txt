@@ -1,0 +1,131 @@
+Function Calling 练习：排班 / 挂号 / 报告三件套导诊主线
+============================================================
+
+一、按课上示例改造后的结构
+------------------------------------------------------------
+全部逻辑集中在 fc_triage.py 一个文件里，结构和课上示例一一对应：
+
+    SYSTEM                 系统提示词（校医院导诊规则 + 回复格式示例）
+    TOOLS                  3 个工具的 JSON Schema 声明
+    TOOL_MAP               工具名 -> 真实 Python 函数 的映射
+    client / MODEL         模型客户端与模型名（在线优先，本地兜底）
+    run_agent(user_msg, history=None)
+        messages = [{'role':'system',...}] + (history or []) + user 消息
+        for step in range(6):
+            resp = client.chat.completions.create(
+                model=MODEL, messages=messages, tools=TOOLS, temperature=0)
+            msg = resp.choices[0].message
+            if not msg.tool_calls: return msg.content, messages
+            messages.append(msg)
+            for tc in msg.tool_calls:
+                fn = TOOL_MAP[tc.function.name]
+                args = json.loads(tc.function.arguments)
+                print(f'  [工具调用] {tc.function.name}({args})')
+                result = fn(**args)
+                messages.append({'role':'tool', 'tool_call_id': tc.id, 'content': result})
+
+和示例相比只多了两处“护栏”：
+1. 模型如果只查了排班就反问用户“挂哪位医生”，循环会用一句 user 消息提醒它
+   直接选余号最多的医生调用 book_appointment（最多提醒 2 次），不打印半截回答；
+2. book_appointment 在还没调用过 query_schedule 时直接返回错误，要求先查排班；
+   医生名带职称（如“周涛（主治医师）”）时自动去掉括号再匹配。
+
+二、三个模拟工具
+------------------------------------------------------------
+TOOL_MAP = {
+    'query_schedule': query_schedule,        # 查排班
+    'book_appointment': book_appointment,    # 挂号
+    'query_report': query_report,            # 查报告
+}
+
+1) query_schedule(department, day)
+   入参：department 科室（呼吸内科/消化内科/心内科/骨科/皮肤科）
+         day       今天/明天/后天/周X/YYYY-MM-DD（也兼容“明天（周二）”这种写法）
+   返回：string（JSON）：ok、department、date、weekday、day_text、doctors[]
+         doctors 每项含 doctor、title、session（上午/下午）、type、fee、room、remaining
+   规则：只能查今天起 7 天；没排班的科室/日期返回 note 说明停诊；不存在的科室返回 error。
+
+2) book_appointment(patient, department, day, doctor='', session='')
+   返回：string（JSON）：ok、appointment_no（GH+日期-流水号）、patient、department、
+         doctor、title、time_text（如“明天（周二）上午”）、type、fee、room、
+         queue_no、note（就诊当日自助机取号）
+   规则：挂号前必须已调用 query_schedule；余号自动扣减；没指定医生/时段时
+         自动选当前余号最多的那一位；停诊、号满、医生对不上都返回 ok=false 及原因。
+
+3) query_report(patient, item='')
+   返回：string（JSON）：ok、patient、reports[]（每份含 report_no、item、date、
+         status 已出/未出、result、advice 复诊建议）
+   演练数据：李明（血常规→呼吸内科复诊）、张伟（胸部CT→呼吸内科复诊）、
+             王小雨（腹部B超已出→消化内科复诊，呼气试验未出）、
+             陈静（心电图→心内科随诊，膝关节X线→骨科复诊）。
+
+三、导诊主线 5 条案例
+------------------------------------------------------------
+1. 查排班：患者：小明，明天呼吸内科有哪些医生出诊？
+   -> query_schedule -> 列出医生、时段、余号
+2. 查排班 + 挂号：患者：张三，明天周二，消化内科，帮我挂号。
+   -> query_schedule -> book_appointment -> 预约成功（含患者/科室/医生/时间/取号提示）
+3. 三件套串起来：患者：王小雨，帮我查一下检查报告；如果报告建议复诊，就按建议帮我挂明天消化内科的号。
+   -> query_report（腹部B超建议消化内科复诊）-> query_schedule -> book_appointment -> 预约成功
+4. 停诊兜底：患者：陈静，这周六下午皮肤科有号吗？
+   -> query_schedule 返回周六皮肤科停诊 -> 如实说明，不编造号源
+5. 不存在科室：患者：李明，明天眼科有号吗？
+   -> query_schedule 返回没有眼科及可查科室列表 -> 如实说明
+
+四、模型与运行环境
+------------------------------------------------------------
+模型选择顺序：DashScope qwen-flash -> DeepSeek deepseek-chat -> 本地 Qwen2.5-3B-Instruct。
+说明：本次实测时 DASHSCOPE_API_KEY 未设置，原 DeepSeek Key 返回 401，脚本自动降级到本地
+Qwen2.5-3B-Instruct（GGUF 4bit，llama.cpp CPU 推理）。
+代码里没有任何 Key；若之后配置了有效的 DASHSCOPE_API_KEY 或 DEEPSEEK_API_KEY，
+同一份代码会优先走在线 API（约 10~30 秒跑完），输出中的“模型：”会显示对应在线模型名。
+本地模式依赖：llama-cpp-python 0.3.2（已装在 conda dl 环境），模型文件在
+models/gguf/models/Qwen--Qwen2.5-3B-Instruct-GGUF/snapshots/master/qwen2.5-3b-instruct-q4_k_m.gguf。
+实测本机完整跑 5 条案例约 302.9 秒（约 5 分钟）。
+
+五、运行结果（fc_triage_运行结果.txt，2026-12-28）
+------------------------------------------------------------
+模型：本地 Qwen2.5-3B-Instruct
+今天：2026-12-28（周一），排班可查 2026-12-28 ~ 2027-01-03
+
+案例 1：[工具调用] query_schedule({'department': '呼吸内科', 'day': '明天'})
+        回答列出刘洋（上午，余号15）、王芳（下午，余号4），并提示可预约。
+
+案例 2：[工具调用] query_schedule({'department': '消化内科', 'day': '明天（周二）'})
+        [工具调用] book_appointment({'patient': '张三', 'department': '消化内科',
+                    'day': '明天（周二）', 'doctor': '周涛', 'session': '上午'})
+        回答：✅ 预约成功！信息如下：
+              - **患者**：张三
+              - **科室**：消化内科
+              - **医生**：周涛（主治医师）
+              - **时间**：明天（周二）上午
+              - **取号提示**：就诊当日请在自助机取号
+              温馨提醒：携带身份证/就诊卡，提前到院取号；症状突然加重去急诊或拨打 120。
+
+案例 3：[工具调用] query_report({'patient': '王小雨', 'item': ''})
+        [工具调用] query_schedule({'department': '消化内科', 'day': '明天（周二）'})
+        [工具调用] book_appointment({'day': '明天（周二）', 'department': '消化内科',
+                    'patient': '王小雨', 'doctor': '周涛（主治医师）', 'session': '上午'})
+        回答：✅ 预约成功！患者王小雨，消化内科周涛（主治医师），明天（周二）上午。
+
+案例 4：[工具调用] query_schedule({'department': '皮肤科', 'day': '这周六'})
+        回答：当天皮肤科停诊，当天没有排班，建议选其他时间或科室。
+
+案例 5：[工具调用] query_schedule({'department': '眼科', 'day': '明天'})
+        回答：校医院没有开设“眼科”，可查科室：呼吸内科、消化内科、心内科、骨科、皮肤科。
+
+汇总：完成 5 条导诊案例全部跑完，用时 302.9 秒
+      本次成功挂号 2 个：
+      GH20261229-001 张三 消化内科 明天（周二）上午
+      GH20261229-002 王小雨 消化内科 明天（周二）上午
+
+六、提交内容
+------------------------------------------------------------
+代码：fc_triage.py（单文件，可直接运行；无需改任何参数）
+运行结果：fc_triage_运行结果.txt（完整输出）
+运行截图（PyCharm Run 面板）：
+  图 1：开头 4 行 + 案例 1（排班查询）——证明 SYSTEM/TOOLS/循环/工具调用都正常
+  图 2：案例 2（查排班 -> 挂号 预约成功，含 [工具调用] 两行与结果）
+  图 3：案例 3（查报告 -> 查排班 -> 挂号，三件套串成主线）
+  图 4：案例 4、5 兜底 + 底部“完成：5 条导诊案例全部跑完…成功挂号 2 个”汇总
+可选：再截一张代码里 run_agent 循环部分，和课上示例一一对应。

@@ -1,0 +1,12 @@
+﻿第1次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发热38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意多喝水休息。
+第2次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+第3次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+第4次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发热38.2℃', '嗓子疼'] duration=两天 advice=建议尽快到呼吸内科就诊，注意休息多饮水。
+第5次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多喝水。
+第6次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=尽快就诊呼吸内科，注意休息多饮水。
+第7次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发热38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+第8次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+第9次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+第10次 成功: department=呼吸内科 urgency=尽快 symptoms=['咳嗽', '发烧38.2℃', '嗓子疼'] duration=两天 advice=建议尽快就诊呼吸内科，注意休息多饮水。
+解析成功次数: 10/10，解析成功率: 100%
+
