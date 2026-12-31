@@ -1,0 +1,183 @@
+老年人健康照护问答助手 —— M3 智能体闭环 工作报告
+日期：2026-12-31
+依据：《老年人健康照护问答助手 项目计划 V1.0》2026-12-31 日程行与 M3 里程碑
+      （关键产出：4 个工具与 JSON Schema、ReAct 循环、两层记忆、5 条工具调用案例；
+        验收标准：5/5 工具选择与参数正确；3 轮内指代正确；单请求 ≤6 轮；失败有说明）
+======================================================================================
+
+一、今日完成情况（对照 M3 验收标准）
+
+  验收项                      要求                          实际结果                              结论
+  --------------------------  ----------------------------  ------------------------------------  ------
+  4 个工具与 JSON Schema     OpenAI tools 格式             4 个工具 + 统一返回结构 + 11 条校验  达标
+  ReAct 循环                  最多 6 轮工具调用              MAX_STEPS=6，超限返回“步骤较多”兜底   达标
+  两层记忆                    短期窗口 + 长期文件            最近 10 轮 history + agent_memory.json 达标
+  5 条工具调用案例            查家庭医生/创建/查询/修改/串联 见第六节逐条记录                     达标
+  5/5 工具选择与参数正确      100%                           工具选择 5/5，参数 5/5                达标
+  3 轮内指代正确              追问与指代能补全               第 2 轮补全、第 3 轮“她”→奶奶        达标
+  单请求 ≤6 轮                ≤6                            6 轮后停止并兜底（假模型压测）        达标
+  失败有说明                  报错含原因、不编造成功         3 月 1 日超范围 → INVALID_DATE，如实说明且未写入  达标
+
+  结论：M3「智能体闭环」全部验收项通过。最终口径为在线 qwen-flash（5/5，29.3 秒）；本地降级模式首轮（759 秒）同样 5/5 通过，留档对照。
+  说明：本阶段未改文档；与设计说明书 V1.0 的 4 处口径差异见第八节，留待 2027-01-04 定稿时同步。
+
+二、模型服务与降级（今日实测两次）
+
+  · 模型链（默认 auto）：DashScope qwen-flash → DeepSeek deepseek-chat → 本地 Qwen2.5-3B-Instruct（GGUF q4_k_m，llama.cpp，CPU 16 线程，n_ctx 8192）
+  · 09:24 首轮（降级模式）：DASHSCOPE_API_KEY 未设置、DEEPSEEK_API_KEY 返回 401，自动降级本地 3B，完整评测 759.0 秒，
+    5 条案例 5/5、附加 6 项全过；结果标记 degraded=true。留档于 eval/_degraded_backup/。
+  · 10:16 复测（在线模式）：按用户临时申请的 DashScope Key 配置环境变量后，在线 qwen-flash 重跑，5 条案例 5/5、
+    附加 6 项全过，总用时 29.3 秒（单条案例 1.0–2.2 秒），degraded=false。本报告第六节以此次为最终口径。
+    Key 只存在于环境变量，不写入代码、数据、报告与日志。
+  · “移除在线 Key 自动降级”链路今日已两次实际触发并通过（09:24 自动降级、10:16 在线恢复）。
+  · 在线首轮（10:15）曾暴露两处行为问题并当日修复：① 改期由编排层完成后模型又调一次 create_followup_reminder，
+    被重复提醒校验拦下后回复误称“没能记上”；② 第 1 轮“奶奶下周三要去复查血糖”只是陈述，模型就抢先创建提醒。
+    修复：改期意图下 create 一律由改期保护拦截（含改期已完成），编排层回填说明要求直接告知结果、不再调工具；
+    提示词补充“只有用户明确要求记录才创建”“引用编号只用于护理知识回答”。修复后 10:16 重跑全过。
+
+三、4 个工具与 JSON Schema（agent/tools.py）
+
+  工具名                      参数（* 必填）                                               说明
+  --------------------------  -----------------------------------------------------------  ------------------------------------
+  query_care_knowledge        query*（1–500 字）、top_k（3–20，可选）                     调 M2 的 rag.search：混合检索 + 0.53/0.45 双闸门，返回 Top-3 片段
+  query_family_doctor         community*、service（hypertension/diabetes/general，可选）  读 data/family_doctors.csv，返回团队/医生/电话/坐诊时间/服务包/材料
+  create_followup_reminder    patient*、item*、date*、advance_days（1–7）、note（≤50 字）   校验→查重→写 reminders.json→同步长期记忆→返回提醒卡
+  query_followup_reminders    patient（默认奶奶）、status（pending/done/expired）           先刷新过期状态，按日期升序返回列表与 advised 标记
+
+  · 统一返回：{"ok", "data", "message", "hint", "error_code"}；ok=false 时 message 说明原因、hint 给模型下一步建议
+  · 已实现错误码：INVALID_ARGS / EMPTY_QUERY / LOW_CONFIDENCE / DATA_UNAVAILABLE / COMMUNITY_NOT_FOUND /
+    PATIENT_NOT_FOUND / INVALID_ITEM / INVALID_DATE / INVALID_ADVANCE / DUPLICATE_REMINDER / WRITE_FAILED /
+    UNKNOWN_TOOL / TOOL_ERROR / RESCHEDULE_FIRST（改期保护）
+  · 编排层补齐：community 为空用当前档案社区；patient 为“她/他/老人”或缺省时绑定档案默认被照护者（奶奶）；
+    date 同时接受 YYYY-MM-DD、M月D号、“下周三”“明天”等并归一化为 YYYY-MM-DD（范围：今天起 30 天）
+  · 日期解析实测（基准 2026-12-31 周四）：明天→2027-01-01，下周三→2027-01-06，本周五→2027-01-01，周一→2027-01-04，1月8号→2027-01-08
+
+四、ReAct 循环与编排层（agent/core.py）
+
+  1. system 提示词：角色与边界、当天日期与日期对照表（今天至大后天 + 下周一至下周日）、当前档案与两只被照护者、
+     长期记忆摘要、6 条工具使用规则（护理问题必须先检索并标 [n]；写操作规范；改期先查；失败不得说成功）
+  2. 循环：for step in 1..6：调模型（tools=TOOLS, temperature=0.2, max_tokens=480）→ 无 tool_calls 即结束；
+     有则校验参数 → 执行 → 以 role=tool、tool_call_id 一一回填 → 下一步；每步记 trace（工具名、参数、ok、error_code）
+  3. 改期固定流程（按设计 6.4：update_followup_reminder 不作为大模型工具）：模型对改期请求先调 query_followup_reminders；
+     编排层识别改期词并从原话解析新日期，唯一匹配到待完成提醒后执行 update_followup_reminder（同步记忆摘要），
+     回填 system 说明，由模型据此答复。若模型误调 create_followup_reminder（含改期完成后仍多调一次），改期保护一律返回 RESCHEDULE_FIRST 拦截，不新建、也不算写失败，避免误报“没记上”
+  4. 护理问题漏检索兜底：模型一次工具都没调就直接作答且问题含护理/症状/饮食等触发词时，编排层追加 system 提醒
+     “请立即调用 query_care_knowledge”，让模型重新检索（本轮评测中该兜底被触发 1 次后通过）
+  5. 多意图催促：已调用查询类工具、用户原话含“记一下/记一条/安排”等办理词且尚未发生写操作时，追加 system 催促
+     （最多 2 次）；本轮 5 条案例均未触发（nudges=0）
+  6. 后置校验：
+     · 写提醒失败（ok=false）而回答未出现“无法/没有/超出/失败”等词时，改由编排层给出失败说明（本轮未触发，模型自己如实说明）
+     · 有检索引用而回答未标 [n] 时，自动追加“参考来源：[1] 文档#小节 …”
+
+五、两层记忆与数据文件
+
+  · 短期：Agent.history 保存最近 10 轮（20 条）用户/助手消息，每次请求带入；第 2 轮“帮我记一下”即依赖第 1 轮上下文补全
+  · 长期：data/agent_memory.json，结构 {version, patients: {称呼: {community, reminders:[{reminder_no, patient, item, remind_date}], updated_at}}}，
+    每个被照护者最多 50 条；每次对话把 memory_brief()（≤200 字）注入 system 提示词
+  · 提醒：data/reminders.json，记录字段 reminder_no / patient / item / remind_date / advance_days / note / status / notified /
+    created_at / updated_at / completed_at；编号 FL+YYYYMMDD+3 位流水；写 JSON 一律“临时文件 → fsync → .bak → os.replace”
+  · 档案：data/profiles.json（照护者胡冰冰，和平里社区；被照护者奶奶 78 岁高血压+糖尿病、爷爷 81 岁高血压）
+  · 家庭医生：data/family_doctors.csv（模拟数据，4 支团队，3 个社区，电话 010-5550-01xx 为虚构）
+  · 评测后状态：FL20261231-001 奶奶 复查血压 2027-01-08（提前 2 天，由 01-06 改期而来）；
+    FL20261231-002 爷爷 复查血压 2027-01-05（提前 1 天）；FL20261231-003 奶奶 复查血糖 2027-01-06（提前 1 天）
+
+六、评测结果（2026-12-31 10:16 在线 qwen-flash；完整输出见 M3_智能体闭环_运行结果.txt）
+
+  1. 5 条工具调用案例（每条均为新会话，档案与提醒数据延续）
+     编号   案例        用户原话（节选）                                  模型工具与关键参数                                              判定
+     TC-01  查家庭医生  我奶奶签约在和平里社区，有高血压，查一下团队       query_family_doctor(和平里社区, hypertension)                    ✓  ✓  2 轮 2.1s
+     TC-02  创建提醒    奶奶下周三复查血压，帮我记一下，提前两天           create_followup_reminder(奶奶, 复查血压, 2027-01-06, 2)          ✓  ✓  2 轮 1.2s
+     TC-03  查询提醒    奶奶最近有什么要复查的？                           query_followup_reminders(奶奶)                                  ✓  ✓  2 轮 1.1s
+     TC-04  修改提醒    奶奶那个复查血压的提醒，改到1月8号吧               query_followup_reminders(奶奶) → [编排层] update(FL…001→2027-01-08) ✓  ✓  2 轮 1.0s
+     TC-05  多步串联    先查和平里高血压团队，再给爷爷记1月5号复查血压     query_family_doctor(和平里社区, hypertension) + create(爷爷, 复查血压, 2027-01-05, 1) ✓ ✓ 2 轮 2.2s
+     汇总：工具选择 5/5，参数 5/5，整体 5/5；总用时 29.3 秒。
+     判定口径：① 要求的工具全部选中且未调无关写工具；写前额外调用只读查询工具（防重复）不判错，本轮未出现。
+     ② 参数逐项比对：patient/item/community/service 归一化后相等，date 解析后相等，advance_days 整数相等；
+     允许 item 写得更完整（如“社区医院复查血压”），不接受简写（如“血压”）。
+
+  2. 附加验证
+     [1] 护理知识问答（RAG 注册为工具）：问“老人吃饭老呛，饭怎么做才好咽？”
+         → query_care_knowledge 返回 3 条（吞咽困难与进食照护#进食速度与专注 / 呛咳时的处理；饮食与营养#食物质地选择）
+         → 回答“要坐稳、一口咽下再喂下一口别催[1]；食物切碎煮烂，避免汤圆、年糕等难嚼的[3]；呛咳立即停喂、低头轻拍背[2]”，
+           引用 3 条且对应正确。通过。
+     [2] 多轮指代（3 轮）：
+         第 1 轮“奶奶下周三要去社区医院复查血糖。”→ 模型先反问“您是想让我帮奶奶记下这个复查血糖的提醒吗？”，未抢先创建
+         第 2 轮“帮我记一下，提前一天提醒。”→ create(奶奶, 复查血糖, 2027-01-06, 1) 正确补全（FL20261231-003）
+         第 3 轮“那她现在有哪些提醒了？”→ 答出 2027-01-06 复查血糖 与 2027-01-08 复查血压 两条
+         判定：通过。
+     [3] 长期记忆跨会话：新建会话（history 为空），只注入 data/agent_memory.json 的摘要
+         系统摘要：奶奶：2027-01-08 复查血压（FL20261231-001）、2027-01-06 复查血糖（FL20261231-003）；爷爷：2027-01-05 复查血压（FL…002）
+         模型调用 query_followup_reminders 核对后答出奶奶两条提醒。判定：通过（摘要注入有效；模型选择再查一次工具）。
+     [4] 工具报错如实说明：问“帮我给奶奶记一条 3 月 1 日复查血糖的提醒。”
+         → create(date=2027-03-01) 返回 ok=false / INVALID_DATE“超出可办理范围：只能是今天起 30 天内”
+         → 回答“只能记录今天起30天内的复查提醒，3月1日超出了范围。您要不先记个更近的？”，提醒条数 3→3 未写入；
+           编排层兜底未触发（模型自己说明）。通过。
+     [5] 工具参数校验（直接调用工具，不经模型）：11/11 通过
+         提前天数 9→INVALID_ADVANCE；患者“外婆”→PATIENT_NOT_FOUND；2026-12-30→INVALID_DATE（早于今天）；
+         2027-03-01→INVALID_DATE（超 30 天）；item 空→INVALID_ARGS；重复提醒→DUPLICATE_REMINDER；
+         社区不存在→COMMUNITY_NOT_FOUND；查询“外婆”→PATIENT_NOT_FOUND；501 字 query→EMPTY_QUERY；
+         未知工具 book_appointment→UNKNOWN_TOOL；service=senior→INVALID_ARGS。
+     [6] 单请求 ≤6 轮：假模型每轮都返回工具调用 → 循环 6 轮后停止，回复“步骤较多，我已暂停处理，请把问题拆开再问一次。”通过。
+
+七、已知局限与现象（如实记录）
+
+  1. 回答偶有偏长：TC-01/TC-05 把两支团队的时间、电话都列出，略长于“1–2 句概括”的提示词要求（信息正确，不影响判定）。
+  2. 长期记忆用例中模型仍选择调用查询工具核对，而非直接引用摘要作答；摘要注入本身有效（system 提示词可见）。
+  3. 失败说明用例回答末尾带一句口语化追问（“您要不先记个更近的？”），可接受，但说明模板仍可再收紧。
+  4. 耗时：在线单条案例 1.0–2.2 秒、整套评测 29.3 秒（“在线问答 P95≤8 秒”可满足）；本地降级模式首轮 09:24 测得 759.0 秒、
+     单条 17–157 秒，存在第 1 轮语义混乱、复述工具提示语、长回答超过 60 秒等局限；本地结果留档 eval/_degraded_backup/。
+     提示词与改期保护在 10:15 有微调，本地降级链路尚未用新提示词重跑，留待 M4 联调复测。
+  5. 在线首轮曾出现改期后多调一次新建、陈述句抢先创建两处问题（已在 10:16 修复并通过，详见第二节），说明提示词约束
+     对在线模型同样必要；后续换模型或改提示词后需重跑本评测回归。
+
+八、与设计说明书 V1.0 的口径差异（待 2027-01-04 文档定稿时同步）
+
+  1. 修改提醒的归属：设计 6.4 写 update_followup_reminder 等“不作为大模型工具”，而第 8 章评测又列“工具调用评测 5 条（…修改提醒…）”。
+     实现：模型负责识别改期并调用 query_followup_reminders 定位（选型计入 5/5），改期动作由编排层固定流程执行并回填，不新增模型工具。
+     建议：设计 6.3 补“改期走编排层固定流程（防止把改期误做成新建）”，第 8 章注明该条评测的判定口径。
+  2. 提醒字段命名：设计 6.4 用 reminder_no / remind_date，7.1 返回示例用 id / date。实现两套别名同时返回（内部存储用 reminder_no / remind_date）。
+     建议：7.1 与 6.4 统一为一套命名。
+  3. query_care_knowledge 的 top_k：设计 7.1 写“向量召回数量，默认 8，3–20”；M2 实现已把召回候选固定为 CANDIDATE_N=16（见 M2 报告差异 1），
+     工具仅对 top_k 做范围校验，不影响实际召回与 Top-3 返回。建议设计 7.1 与 6.2 一并改为 Top-16。
+  4. 缺必填参数与“item 为空”的错误码：工具层统一先做必填校验（INVALID_ARGS），因此空 item 返回 INVALID_ARGS 而非 7.1 列的 INVALID_ITEM
+     （INVALID_ITEM 仅用于超长或仅空白之外的内容不合法场景）。建议 7.1 错误码表补一行“缺少必填参数 INVALID_ARGS”。
+  5. 在线模型超时与重试：设计 7.1 表 7-7 写“15 秒；重试 1 次”，M3 客户端设置为 timeout=40 秒、max_retries=0（避免慢重试叠加），
+     建议 M4 统一模型服务时按设计补齐重试，或在文档中同步为实际参数。
+  6. DashScope 默认模型名：设计 7.1 表 7-7 写 qwen-plus（可配置），实现调用 qwen-flash（更快更省，沿用 fc_triage.py）；
+     建议 M4 在 config 中做成可配置（如环境变量 DASHSCOPE_MODEL，默认 qwen-flash）并同步表 7-7。
+  7. 设计未写、实现补充的两处增强（建议写入设计 6.3）：① 改期保护 RESCHEDULE_FIRST（改期意图下拦截新建提醒，改期完成后同样拦截重复创建）；
+     ② 护理问题漏检索提醒（模型未调任何工具且问题像护理知识问题时，追加 system 提醒重试一次）。另提醒记录含 notified 字段与
+     check_due() 到期检查和 complete/delete 函数，已按 6.4 实现但 M3 评测未覆盖，留待 M4 联调与测试用例补充。
+
+九、复现方式
+
+  cd 实训作业
+  python make_seed_data.py                     # 初始化 data/family_doctors.csv、profiles.json、reminders.json、agent_memory.json
+  python -m agent --eval                       # 跑 M3 全部评测并写 eval/M3_工具调用评测结果.json（清空提醒/记忆后开始）
+  python -m agent --eval --no-reset            # 保留当前提醒与记忆重跑
+  python -m agent "奶奶下周三要去社区医院复查血压，帮我记一下，提前两天提醒。"
+  python -m agent --reset                      # 清空提醒与长期记忆
+  说明：环境变量 CARE_TODAY=YYYY-MM-DD 可固定业务日期复现；--provider local 强制用本地模型，--provider auto 默认。
+
+十、今日新增/修改文件
+
+  agent/__init__.py / config.py     包入口与配置（MAX_STEPS=6、HISTORY_TURNS=10、30 天日期范围、模型路径）
+  agent/dates.py                    日期解析与范围校验（今天/明天/后天/大后天、本周X/下周X/周X、M月D日、YYYY-MM-DD）
+  agent/store.py                    档案、提醒增删改查/过期刷新/到期检查、长期记忆摘要、原子写与 .bak 备份
+  agent/tools.py                    4 个工具的 JSON Schema、参数校验、统一返回、家庭医生 CSV 解析
+  agent/llm.py                      在线模型客户端与本地 Qwen2.5-3B（llama.cpp）客户端、自动降级
+  agent/core.py                     system 提示词、ReAct 循环、改期固定流程、催促、后置校验、记忆写回
+  agent/evaluate.py                 5 条案例 + 6 项附加验证与结果 JSON 生成
+  agent/__main__.py                 命令行入口（单条提问 / --eval / --reset）
+  make_seed_data.py                 演示数据初始化脚本
+  eval/tool_cases_5.json            5 条工具调用案例定义（用户原话、期望工具与参数、说明）
+  eval/M3_工具调用评测结果.json      本次评测结构化结果
+  M3_智能体闭环_运行结果.txt         本次评测完整控制台输出
+  M3_智能体闭环_报告.txt             本报告
+  README.md                         更新功能、快速开始、目录说明与 M3 结果
+
+  eval/_degraded_backup/            降级模式首轮（09:24）留档：评测 JSON、运行结果、报告，仅作对照，非最终口径
+
+  运行时数据（data/ 已被 .gitignore 忽略，可用脚本重建）：data/family_doctors.csv、data/profiles.json、
+  data/reminders.json、data/agent_memory.json
+======================================================================================

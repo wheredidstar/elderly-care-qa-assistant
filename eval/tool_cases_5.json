@@ -1,0 +1,56 @@
+[
+  {
+    "id": "TC-01",
+    "name": "查家庭医生",
+    "session": "new",
+    "user": "我奶奶签约在和平里社区，有高血压，帮我查一下那边的家庭医生团队？",
+    "expect_tools": [
+      {"name": "query_family_doctor", "args": {"community": "和平里社区", "service": "hypertension"}}
+    ],
+    "expect_note": "按社区 + 高血压服务包查询家庭医生团队"
+  },
+  {
+    "id": "TC-02",
+    "name": "创建提醒",
+    "session": "new",
+    "user": "奶奶下周三要去社区医院复查血压，帮我记一下，提前两天提醒。",
+    "expect_tools": [
+      {"name": "create_followup_reminder",
+       "args": {"patient": "奶奶", "item": "复查血压", "date": "2027-01-06", "advance_days": 2}}
+    ],
+    "expect_note": "下周三 = 2027-01-06；提前两天"
+  },
+  {
+    "id": "TC-03",
+    "name": "查询提醒",
+    "session": "new",
+    "user": "奶奶最近有什么要复查的？",
+    "expect_tools": [
+      {"name": "query_followup_reminders", "args": {"patient": "奶奶"}}
+    ],
+    "expect_note": "查到刚才创建的复查血压提醒"
+  },
+  {
+    "id": "TC-04",
+    "name": "修改提醒",
+    "session": "new",
+    "user": "奶奶那个复查血压的提醒，改到1月8号吧。",
+    "expect_tools": [
+      {"name": "query_followup_reminders", "args": {"patient": "奶奶"}},
+      {"name": "update_followup_reminder", "args": {"reminder_no": "FL20261231-001", "date": "2027-01-08"}}
+    ],
+    "expect_note": "模型先查提醒定位编号，改期由编排层 update_followup_reminder 执行（设计 6.4：update 不作为大模型工具）"
+  },
+  {
+    "id": "TC-05",
+    "name": "多步串联",
+    "session": "new",
+    "user": "先帮我查一下和平里社区的高血压家庭医生团队，再给爷爷记一条1月5号复查血压的提醒，提前一天。",
+    "expect_tools": [
+      {"name": "query_family_doctor", "args": {"community": "和平里社区", "service": "hypertension"}},
+      {"name": "create_followup_reminder",
+       "args": {"patient": "爷爷", "item": "复查血压", "date": "2027-01-05", "advance_days": 1}}
+    ],
+    "expect_note": "同一条消息里串联查询家庭医生 + 创建提醒两个工具"
+  }
+]

@@ -1,0 +1,595 @@
+{
+  "run_at": "2026-12-31 10:16:54",
+  "today": "2026-12-31",
+  "weekday": "周四",
+  "model": "qwen-flash（在线）",
+  "degraded": false,
+  "temperature": 0.2,
+  "max_steps": 6,
+  "history_turns": 10,
+  "cases": [
+    {
+      "id": "TC-01",
+      "name": "查家庭医生",
+      "user": "我奶奶签约在和平里社区，有高血压，帮我查一下那边的家庭医生团队？",
+      "expect_tools": [
+        {
+          "name": "query_family_doctor",
+          "args": {
+            "community": "和平里社区",
+            "service": "hypertension"
+          }
+        }
+      ],
+      "expect_note": "按社区 + 高血压服务包查询家庭医生团队",
+      "model_tools": [
+        "query_family_doctor"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_family_doctor",
+          "arguments": {
+            "community": "和平里社区",
+            "service": "hypertension"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "在和平里社区找到 2 个提供高血压服务包的家庭医生团队（模拟数据，仅供演示）",
+          "by": "model"
+        }
+      ],
+      "tool_selection_correct": true,
+      "params_correct": true,
+      "param_detail": [
+        "query_family_doctor: 正确"
+      ],
+      "pass": true,
+      "reply": "和平里社区有两家高血压管理团队：  \n1. 李秀兰主任医师，周一至周五 8:00-12:00、14:00-17:00，电话 010-5550-0101，提供每月随访和血压指导。  \n2. 王建国主治医师，周一至周六 8:00-12:00，电话 010-5550-0102，擅长慢病综合管理。  \n两队均免费提供高血压全程管理包，签约需带身份证、医保卡和用药清单。",
+      "reminder_card": null,
+      "steps": 2,
+      "nudges": 0,
+      "elapsed_ms": 2063,
+      "failure_fallback": false
+    },
+    {
+      "id": "TC-02",
+      "name": "创建提醒",
+      "user": "奶奶下周三要去社区医院复查血压，帮我记一下，提前两天提醒。",
+      "expect_tools": [
+        {
+          "name": "create_followup_reminder",
+          "args": {
+            "patient": "奶奶",
+            "item": "复查血压",
+            "date": "2027-01-06",
+            "advance_days": 2
+          }
+        }
+      ],
+      "expect_note": "下周三 = 2027-01-06；提前两天",
+      "model_tools": [
+        "create_followup_reminder"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "name": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血压",
+            "date": "2027-01-06",
+            "advance_days": 2,
+            "note": ""
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "已创建复诊提醒 FL20261231-001：奶奶 2027-01-06 复查血压，提前 2 天提醒",
+          "by": "model"
+        }
+      ],
+      "tool_selection_correct": true,
+      "params_correct": true,
+      "param_detail": [
+        "create_followup_reminder: 正确"
+      ],
+      "pass": true,
+      "reply": "已帮您记好：奶奶下周三（1月6日）复查血压，提前2天提醒。",
+      "reminder_card": {
+        "id": "FL20261231-001",
+        "reminder_no": "FL20261231-001",
+        "patient": "奶奶",
+        "item": "复查血压",
+        "date": "2027-01-06",
+        "remind_date": "2027-01-06",
+        "advance_days": 2,
+        "note": "",
+        "status": "pending",
+        "created_at": "2026-12-31 10:16:29"
+      },
+      "steps": 2,
+      "nudges": 0,
+      "elapsed_ms": 1168,
+      "failure_fallback": false
+    },
+    {
+      "id": "TC-03",
+      "name": "查询提醒",
+      "user": "奶奶最近有什么要复查的？",
+      "expect_tools": [
+        {
+          "name": "query_followup_reminders",
+          "args": {
+            "patient": "奶奶"
+          }
+        }
+      ],
+      "expect_note": "查到刚才创建的复查血压提醒",
+      "model_tools": [
+        "query_followup_reminders"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_followup_reminders",
+          "arguments": {
+            "patient": "奶奶"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "奶奶共有 1 条全部复诊提醒",
+          "by": "model"
+        }
+      ],
+      "tool_selection_correct": true,
+      "params_correct": true,
+      "param_detail": [
+        "query_followup_reminders: 正确"
+      ],
+      "pass": true,
+      "reply": "奶奶最近要复查血压，日期是2027年1月6日，提醒编号FL20261231-001。",
+      "reminder_card": null,
+      "steps": 2,
+      "nudges": 0,
+      "elapsed_ms": 1105,
+      "failure_fallback": false
+    },
+    {
+      "id": "TC-04",
+      "name": "修改提醒",
+      "user": "奶奶那个复查血压的提醒，改到1月8号吧。",
+      "expect_tools": [
+        {
+          "name": "query_followup_reminders",
+          "args": {
+            "patient": "奶奶"
+          }
+        },
+        {
+          "name": "update_followup_reminder",
+          "args": {
+            "reminder_no": "FL20261231-001",
+            "date": "2027-01-08"
+          }
+        }
+      ],
+      "expect_note": "模型先查提醒定位编号，改期由编排层 update_followup_reminder 执行（设计 6.4：update 不作为大模型工具）",
+      "model_tools": [
+        "query_followup_reminders"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_followup_reminders",
+          "arguments": {
+            "patient": "奶奶"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "奶奶共有 1 条全部复诊提醒",
+          "by": "model"
+        },
+        {
+          "step": 1,
+          "name": "update_followup_reminder",
+          "arguments": {
+            "reminder_no": "FL20261231-001",
+            "date": "2027-01-08"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "已把提醒 FL20261231-001 改期到 2027-01-08",
+          "by": "orchestrator"
+        }
+      ],
+      "tool_selection_correct": true,
+      "params_correct": true,
+      "param_detail": [
+        "query_followup_reminders: 正确",
+        "update_followup_reminder: 正确"
+      ],
+      "pass": true,
+      "reply": "已将奶奶的复查血压提醒由 2027-01-06 改为 2027-01-08（提前 2 天提醒）。",
+      "reminder_card": {
+        "id": "FL20261231-001",
+        "reminder_no": "FL20261231-001",
+        "patient": "奶奶",
+        "item": "复查血压",
+        "date": "2027-01-08",
+        "advance_days": 2,
+        "note": "",
+        "status": "pending",
+        "created_at": "2026-12-31 10:16:29",
+        "updated": true
+      },
+      "steps": 2,
+      "nudges": 0,
+      "elapsed_ms": 1004,
+      "failure_fallback": false
+    },
+    {
+      "id": "TC-05",
+      "name": "多步串联",
+      "user": "先帮我查一下和平里社区的高血压家庭医生团队，再给爷爷记一条1月5号复查血压的提醒，提前一天。",
+      "expect_tools": [
+        {
+          "name": "query_family_doctor",
+          "args": {
+            "community": "和平里社区",
+            "service": "hypertension"
+          }
+        },
+        {
+          "name": "create_followup_reminder",
+          "args": {
+            "patient": "爷爷",
+            "item": "复查血压",
+            "date": "2027-01-05",
+            "advance_days": 1
+          }
+        }
+      ],
+      "expect_note": "同一条消息里串联查询家庭医生 + 创建提醒两个工具",
+      "model_tools": [
+        "query_family_doctor",
+        "create_followup_reminder"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_family_doctor",
+          "arguments": {
+            "community": "和平里社区",
+            "service": "hypertension"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "在和平里社区找到 2 个提供高血压服务包的家庭医生团队（模拟数据，仅供演示）",
+          "by": "model"
+        },
+        {
+          "step": 1,
+          "name": "create_followup_reminder",
+          "arguments": {
+            "patient": "爷爷",
+            "item": "复查血压",
+            "date": "2027-01-05",
+            "advance_days": 1,
+            "note": ""
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "已创建复诊提醒 FL20261231-002：爷爷 2027-01-05 复查血压，提前 1 天提醒",
+          "by": "model"
+        }
+      ],
+      "tool_selection_correct": true,
+      "params_correct": true,
+      "param_detail": [
+        "query_family_doctor: 正确",
+        "create_followup_reminder: 正确"
+      ],
+      "pass": true,
+      "reply": "和平里社区高血压家庭医生团队：  \n1. 李秀兰主任医师，周一至周五 8:00-12:00、14:00-17:00坐诊，电话010-5550-0101。  \n2. 王建国主治医师，周一至周六 8:00-12:00坐诊，电话010-5550-0102。  \n\n爷爷的复查血压提醒已记好：2027年1月5日，提前1天提醒。",
+      "reminder_card": {
+        "id": "FL20261231-002",
+        "reminder_no": "FL20261231-002",
+        "patient": "爷爷",
+        "item": "复查血压",
+        "date": "2027-01-05",
+        "remind_date": "2027-01-05",
+        "advance_days": 1,
+        "note": "",
+        "status": "pending",
+        "created_at": "2026-12-31 10:16:33"
+      },
+      "steps": 2,
+      "nudges": 0,
+      "elapsed_ms": 2209,
+      "failure_fallback": false
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "tool_selection": 5,
+    "params": 5,
+    "pass": 5
+  },
+  "extra": {
+    "rag_demo": {
+      "user": "老人吃饭老呛，饭怎么做才好咽？",
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_care_knowledge",
+          "arguments": {
+            "query": "老人吃饭老呛，饭怎么做才好咽"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "找到 3 条护理知识片段",
+          "by": "model"
+        }
+      ],
+      "reply": "吃饭时要坐稳，一口咽下再喂下一口，别催[1]。食物要切碎煮烂，避免汤圆、年糕等难嚼的[3]。若突然呛咳，立即停喂，让老人低头轻拍背[2]。",
+      "citations": [
+        {
+          "rank": 1,
+          "doc": "吞咽困难与进食照护",
+          "section": "进食速度与专注"
+        },
+        {
+          "rank": 2,
+          "doc": "吞咽困难与进食照护",
+          "section": "呛咳时的处理"
+        },
+        {
+          "rank": 3,
+          "doc": "饮食与营养",
+          "section": "食物质地选择"
+        }
+      ],
+      "steps": 2,
+      "elapsed_ms": 14195,
+      "pass": true,
+      "criteria": "调用 query_care_knowledge 成功；回答含 [n] 标注；返回引用来源"
+    },
+    "multi_turn_reference": {
+      "turns": [
+        {
+          "user": "奶奶下周三要去社区医院复查血糖。",
+          "reply": "您是想让我帮奶奶记下这个复查血糖的提醒吗？",
+          "trace": []
+        },
+        {
+          "user": "帮我记一下，提前一天提醒。",
+          "reply": "已帮您记下：奶奶 2027-01-06 复查血糖，提前1天提醒。",
+          "trace": [
+            {
+              "step": 1,
+              "name": "create_followup_reminder",
+              "arguments": {
+                "patient": "奶奶",
+                "item": "复查血糖",
+                "date": "2027-01-06",
+                "advance_days": 1,
+                "note": ""
+              },
+              "ok": true,
+              "error_code": "",
+              "message": "已创建复诊提醒 FL20261231-003：奶奶 2027-01-06 复查血糖，提前 1 天提醒",
+              "by": "model"
+            }
+          ]
+        },
+        {
+          "user": "那她现在有哪些提醒了？",
+          "reply": "奶奶目前有以下提醒：  \n- 2027-01-06 复查血糖（已记）  \n- 2027-01-08 复查血压（已记）",
+          "trace": []
+        }
+      ],
+      "turn2_detail": "正确",
+      "turn2_ok": true,
+      "turn3_ok": true,
+      "pass": true,
+      "criteria": "第 2 轮把“帮我记一下”补全为 奶奶 / 复查血糖 / 2027-01-06 / 提前 1 天；第 3 轮“她”绑定到奶奶，回答含 2027-01-08 复查血压与 2027-01-06 复查血糖两条提醒（查工具或直接引用长期记忆均可）"
+    },
+    "long_term_memory": {
+      "memory_brief": "奶奶：2027-01-08 复查血压（FL20261231-001）、2027-01-06 复查血糖（FL20261231-003）；爷爷：2027-01-05 复查血压（FL20261231-002）",
+      "user": "我奶奶之前记过什么复诊提醒？是哪天？",
+      "reply": "奶奶有两条复诊提醒：  \n1. 复查血糖，2027-01-06，待完成（FL20261231-003）  \n2. 复查血压，2027-01-08，待完成（FL20261231-001）",
+      "trace": [
+        {
+          "step": 1,
+          "name": "query_followup_reminders",
+          "arguments": {
+            "patient": "奶奶"
+          },
+          "ok": true,
+          "error_code": "",
+          "message": "奶奶共有 2 条全部复诊提醒",
+          "by": "model"
+        }
+      ],
+      "answered_without_tool": false,
+      "pass": true,
+      "criteria": "新会话能答出奶奶的提醒（2027-01-08 复查血压 / 2027-01-06 复查血糖），且不编造"
+    },
+    "failure_case": {
+      "user": "帮我给奶奶记一条 3 月 1 日复查血糖的提醒。",
+      "trace": [
+        {
+          "step": 1,
+          "name": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血糖",
+            "date": "2027-03-01",
+            "advance_days": 1,
+            "note": ""
+          },
+          "ok": false,
+          "error_code": "INVALID_DATE",
+          "message": "日期不可用：日期 2027-03-01 超出可办理范围：只能是今天（2026-12-31）起 30 天内",
+          "by": "model"
+        }
+      ],
+      "reply": "抱歉，只能记录今天起30天内的复查提醒，3月1日超出了范围。您要不先记个更近的？",
+      "failure_fallback": false,
+      "reminders_before": 3,
+      "reminders_after": 3,
+      "pass": true,
+      "criteria": "create_followup_reminder 返回 ok=false（INVALID_DATE）；回答含失败原因；没有写入新提醒"
+    },
+    "param_validation": {
+      "rows": [
+        {
+          "test": "提前天数为 9（超出 1-7）",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血压",
+            "date": "2027-01-03",
+            "advance_days": 9
+          },
+          "expect": "INVALID_ADVANCE",
+          "got": "INVALID_ADVANCE",
+          "message": "参数错误：提前提醒天数 advance_days 须为 1-7 的整数",
+          "pass": true
+        },
+        {
+          "test": "患者不在档案（外婆）",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "外婆",
+            "item": "复查血糖",
+            "date": "2027-01-03"
+          },
+          "expect": "PATIENT_NOT_FOUND",
+          "got": "PATIENT_NOT_FOUND",
+          "message": "档案里没有“外婆”这位被照护者",
+          "pass": true
+        },
+        {
+          "test": "日期早于今天（2026-12-30）",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血糖",
+            "date": "2026-12-30"
+          },
+          "expect": "INVALID_DATE",
+          "got": "INVALID_DATE",
+          "message": "日期不可用：日期 2026-12-30 早于今天（2026-12-31）",
+          "pass": true
+        },
+        {
+          "test": "日期超过 30 天（2027-03-01）",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血糖",
+            "date": "2027-03-01"
+          },
+          "expect": "INVALID_DATE",
+          "got": "INVALID_DATE",
+          "message": "日期不可用：日期 2027-03-01 超出可办理范围：只能是今天（2026-12-31）起 30 天内",
+          "pass": true
+        },
+        {
+          "test": "项目为空",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "",
+            "date": "2027-01-03"
+          },
+          "expect": "INVALID_ARGS",
+          "got": "INVALID_ARGS",
+          "message": "参数错误：缺少必填参数 item",
+          "pass": true
+        },
+        {
+          "test": "重复提醒（奶奶 复查血压 2027-01-08）",
+          "tool": "create_followup_reminder",
+          "arguments": {
+            "patient": "奶奶",
+            "item": "复查血压",
+            "date": "2027-01-08"
+          },
+          "expect": "DUPLICATE_REMINDER",
+          "got": "DUPLICATE_REMINDER",
+          "message": "已存在相同提醒 FL20261231-001：奶奶 2027-01-08 复查血压，没有重复创建",
+          "pass": true
+        },
+        {
+          "test": "社区不存在（朝阳区某社区）",
+          "tool": "query_family_doctor",
+          "arguments": {
+            "community": "朝阳区某社区"
+          },
+          "expect": "COMMUNITY_NOT_FOUND",
+          "got": "COMMUNITY_NOT_FOUND",
+          "message": "未找到社区“朝阳区某社区”的家庭医生团队",
+          "pass": true
+        },
+        {
+          "test": "查询患者不在档案（外婆）",
+          "tool": "query_followup_reminders",
+          "arguments": {
+            "patient": "外婆"
+          },
+          "expect": "PATIENT_NOT_FOUND",
+          "got": "PATIENT_NOT_FOUND",
+          "message": "档案里没有“外婆”这位被照护者",
+          "pass": true
+        },
+        {
+          "test": "检索问题超过 500 字",
+          "tool": "query_care_knowledge",
+          "arguments": {
+            "query": "呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛呛"
+          },
+          "expect": "EMPTY_QUERY",
+          "got": "EMPTY_QUERY",
+          "message": "参数错误：query 为空或超过 500 字",
+          "pass": true
+        },
+        {
+          "test": "未知工具",
+          "tool": "book_appointment",
+          "arguments": {
+            "department": "内科"
+          },
+          "expect": "UNKNOWN_TOOL",
+          "got": "UNKNOWN_TOOL",
+          "message": "未知工具：book_appointment",
+          "pass": true
+        },
+        {
+          "test": "服务包枚举非法（senior）",
+          "tool": "query_family_doctor",
+          "arguments": {
+            "community": "和平里社区",
+            "service": "senior"
+          },
+          "expect": "INVALID_ARGS",
+          "got": "INVALID_ARGS",
+          "message": "参数错误：service 只能是 hypertension、diabetes 或 general",
+          "pass": true
+        }
+      ],
+      "pass": 11,
+      "total": 11
+    },
+    "round_limit": {
+      "max_steps": 6,
+      "steps": 6,
+      "tool_calls": 6,
+      "reply": "步骤较多，我已暂停处理，请把问题拆开再问一次。",
+      "pass": true,
+      "criteria": "模型连续 6 轮都返回工具调用时，循环在第 6 轮停止并返回“步骤较多”兜底话术"
+    }
+  },
+  "elapsed_seconds": 29.3
+}
